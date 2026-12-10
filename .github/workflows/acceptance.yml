@@ -1,0 +1,56 @@
+name: Diagram acceptance
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  renderers:
+    runs-on: ubuntu-24.04
+    env:
+      UNDERSTAND_RENDERER_HOME: ${{ github.workspace }}/.renderers/managed
+      PROJECT_DOCS_DESKTOP_TESTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install official renderers in the isolated runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils ffmpeg webp graphviz
+          python3 scripts/install_renderers.py --engine drawio --engine mermaid --engine plantuml --engine archify
+          printf '%s\n' '{"args":["--no-sandbox"]}' > "$RUNNER_TEMP/puppeteer.json"
+          printf '#!/bin/sh\nexec "%s" --puppeteerConfigFile "%s" "$@"\n' \
+            "$UNDERSTAND_RENDERER_HOME/bin/mmdc" "$RUNNER_TEMP/puppeteer.json" > "$RUNNER_TEMP/mmdc"
+          chmod +x "$RUNNER_TEMP/mmdc"
+          printf 'MERMAID_OFFICIAL_CLI=%s/mmdc\nDRAWIO_OFFICIAL_CLI=%s/bin/drawio\nDRAWIO_HEADLESS_REGRESSION_CLI=%s/bin/drawio\nPLANTUML_OFFICIAL_CLI=%s/bin/plantuml\nARCHIFY_OFFICIAL_CLI=%s/bin/archify\n' \
+            "$RUNNER_TEMP" "$UNDERSTAND_RENDERER_HOME" "$UNDERSTAND_RENDERER_HOME" "$UNDERSTAND_RENDERER_HOME" "$UNDERSTAND_RENDERER_HOME" >> "$GITHUB_ENV"
+      - name: Check the distribution and run renderer regressions
+        run: |
+          python3 scripts/build_skill.py --check
+          python3 -m unittest discover -s scripts
+      - name: Install only the Skill and export the apple example
+        run: |
+          mkdir "$RUNNER_TEMP/diagram-install"
+          cd "$RUNNER_TEMP/diagram-install"
+          DO_NOT_TRACK=1 npx -y skills@1.7.6 add "$GITHUB_WORKSPACE" --skill project-docs-diagram --copy -a codex -y
+          skill=".agents/skills/project-docs-diagram"
+          test "$(find .agents/skills -name SKILL.md | wc -l)" -eq 1
+          python3 "$skill/.bundle/scripts/render_native_diagram.py" --engine drawio \
+            --input "$skill/references/examples/apple-inbound-curved.drawio" \
+            --output "$RUNNER_TEMP/apple-delivery" --flow-layout --export svg --export png --render-receipt
+          test -s "$RUNNER_TEMP/apple-delivery/diagram.drawio.render.json"
+          test -s "$RUNNER_TEMP/apple-delivery/diagram.drawio.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apple-inbound-standalone
+          path: ${{ runner.temp }}/apple-delivery

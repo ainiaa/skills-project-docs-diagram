@@ -26,7 +26,7 @@ jobs:
       - name: Install official renderers in the isolated runner
         run: |
           sudo apt-get update
-          sudo apt-get install -y poppler-utils ffmpeg webp graphviz
+          sudo apt-get install -y poppler-utils ffmpeg webp graphviz fonts-noto-cjk
           python3 scripts/install_renderers.py --engine drawio --engine mermaid --engine plantuml --engine archify
           printf '%s\n' '{"args":["--no-sandbox"]}' > "$RUNNER_TEMP/puppeteer.json"
           printf '#!/bin/sh\nexec "%s" --puppeteerConfigFile "%s" "$@"\n' \
@@ -40,6 +40,7 @@ jobs:
           python3 -m unittest discover -s scripts
       - name: Install only the Skill and export the apple example
         run: |
+          fc-list :lang=zh family | grep -F "Noto Sans CJK"
           mkdir "$RUNNER_TEMP/diagram-install"
           cd "$RUNNER_TEMP/diagram-install"
           DO_NOT_TRACK=1 npx -y skills@1.7.6 add "$GITHUB_WORKSPACE" --skill project-docs-diagram --copy -a codex -y

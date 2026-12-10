@@ -8,7 +8,7 @@
 npx skills@1.7.6 add ainiaa/skills-project-docs-diagram --skill project-docs-diagram -g -a codex
 ```
 
-在 Codex 中使用 `$project-docs-diagram`。使用 Claude Code 时把安装参数改为 `-a claude-code`。运行脚本需要 Python 3.11 或更新版本，出图需安装所选官方渲染引擎。可以按[引擎说明](docs/RENDERER_CAPABILITY_AUDIT.md)选择所需引擎。
+在 Codex 中使用 `$project-docs-diagram`。使用 Claude Code 时把安装参数改为 `-a claude-code`。运行脚本需要 Python 3.11 或更新版本，出图需安装所选官方渲染引擎。可以按[引擎说明](docs/RENDERER_CAPABILITY_AUDIT.md)选择所需引擎。导出中文成图时，渲染环境需要有可用的中文字体，例如 Noto Sans CJK。
 
 从 Project Docs 套件的安装切换到新来源时，先确认同一宿主和作用域中现有 `project-docs-diagram` 的安装方式。已有用户修改先备份，使用原安装方式移除对应入口后再安装。其它套件入口以及图源和成图文件仍可保留。整套工作流请使用 [Project Docs](https://github.com/ainiaa/skills-project-docs)。
 

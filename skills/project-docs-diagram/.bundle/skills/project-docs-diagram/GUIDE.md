@@ -7,9 +7,9 @@ description: Create technical diagrams from repository evidence or a system desc
 
 Create architecture, workflow, sequence, state, and data diagrams from repository evidence or a system description. Deliver editable sources and validated exports using Mermaid, PlantUML, draw.io, or Archify, while distinguishing implemented behavior from proposed designs.
 
-[中文文档 / Chinese documentation](https://github.com/ainiaa/skills-project-docs-diagram/blob/main/README.md)
+[English documentation](https://github.com/ainiaa/skills-project-docs-diagram/blob/main/README.md) · [中文文档](https://github.com/ainiaa/skills-project-docs-diagram/blob/main/README.zh-CN.md)
 
-若当前 Skill 目录下存在 `.bundle` 且其 `../../` 不是绘图源码的 Git 检出，先读取 `.bundle/skills/project-docs-diagram/GUIDE.md` 并以该目录为 Skill 真实目录；共享脚本和资料来自同一版本。安装或更新时按中文文档运行 Diagram 官方安装器，核对当前宿主的安装位置。
+若当前 Skill 目录下存在 `.bundle` 且其 `../../` 不是绘图源码的 Git 检出，先读取 `.bundle/skills/project-docs-diagram/GUIDE.md` 并以该目录为 Skill 真实目录；共享脚本和资料来自同一版本。安装或更新时按 README 运行 Diagram 官方安装器，核对当前宿主的安装位置。
 
 按[读者与用途约定](../../references/audience.md)选择讲解深度、图例与总览/细节视图；保留用户指定记法、必需标签、关系及证据，不因读者层次删改业务含义。
 

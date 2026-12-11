@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -110,6 +111,25 @@ class RendererHealthTests(unittest.TestCase):
         with patch("install_renderers.find_engine", return_value=str(current)), \
              patch("sys.stdout", io.StringIO()), patch("sys.stderr", io.StringIO()):
             self.assertEqual(setup.main(["--doctor", "--engine", "drawio"]), 1)
+
+    def test_doctor_reports_the_standalone_install_command_for_a_missing_engine(self):
+        with patch("install_renderers.find_engine", return_value=None), \
+             patch("install_renderers.prepare_runtime"), patch("sys.stderr", io.StringIO()) as error:
+            self.assertEqual(setup.main(["--doctor", "--engine", "plantuml"]), 1)
+        command = [sys.executable, str(Path(setup.__file__).resolve()), "--engine", "plantuml"]
+        self.assertIn(shlex.join(command), error.getvalue())
+
+    def test_unavailable_explicit_renderer_reports_the_override_without_installing(self):
+        missing = str(self.root / "missing-plantuml")
+        for options in (["--doctor"], [], ["--update"]):
+            with self.subTest(options=options), patch.dict(os.environ, PLANTUML_OFFICIAL_CLI=missing,
+                                                          UNDERSTAND_RENDERER_HOME=str(self.installer.home)), \
+                 patch("install_renderers.prepare_runtime"), patch.object(setup.RendererInstaller, "_install_plantuml") as install, \
+                 patch("sys.stderr", io.StringIO()) as error, patch("sys.stdout", io.StringIO()):
+                self.assertEqual(setup.main([*options, "--engine", "plantuml"]), 1)
+                self.assertIn("PLANTUML_OFFICIAL_CLI", error.getvalue())
+                self.assertIn(missing, error.getvalue())
+                install.assert_not_called()
 
     def test_archify_archive_checksum_failure_does_not_publish_a_cli(self):
         with patch.object(self.installer, "_ensure_node"), \

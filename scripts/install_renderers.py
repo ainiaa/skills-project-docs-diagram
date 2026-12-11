@@ -33,6 +33,15 @@ RENDERER_VERSIONS = {"mermaid": MERMAID_VERSION, "plantuml": PLANTUML_VERSION,
                      "drawio": DRAWIO_VERSION, "archify": ARCHIFY_VERSION}
 
 
+def missing_renderer_error(engine):
+    override = f"{engine.upper()}_OFFICIAL_CLI"
+    if configured := os.environ.get(override):
+        return RuntimeError(f"{override} points to an unavailable executable: {configured!r}. "
+                            f"Set {override} to a working executable or unset it to use a managed renderer.")
+    command = shlex.join([sys.executable, str(Path(__file__).resolve()), "--engine", engine])
+    return RuntimeError(f"{engine} is not installed. Run {command}")
+
+
 class RendererInstaller:
     def __init__(self, home=None):
         self.home = Path(home) if home is not None else renderer_home()
@@ -85,7 +94,7 @@ class RendererInstaller:
         prepare_runtime()
         executable = find_engine(engine)
         if not executable:
-            raise RuntimeError(f"{engine} is not installed; run bash install.sh --engine {engine}")
+            raise missing_renderer_error(engine)
         actual = self.version(engine, executable)
         version = ".".join(map(str, actual))
         minimum = tuple(map(int, RENDERER_VERSIONS[engine].split(".")))
@@ -465,6 +474,8 @@ class RendererInstaller:
         if update and (target.exists() or target.is_symlink()) and not self._owned_target(ENGINE_BINARIES[engine], target):
             raise RuntimeError(f"refusing to replace existing renderer path: {target}")
         existing = find_engine(engine)
+        if configured and not existing:
+            raise missing_renderer_error(engine)
         if (engine == "plantuml" and not configured and existing and Path(existing) == target
                 and not target.is_symlink() and self._owned_target("plantuml", target)):
             command = shlex.split(target.read_text(encoding="utf-8").splitlines()[1])[1:-1]
@@ -476,8 +487,6 @@ class RendererInstaller:
                     self._publish_wrapper("plantuml", shlex.join(command))
                 finally:
                     self.updating = update
-        if update and configured and not existing:
-            raise RuntimeError(f"configured {engine} CLI is unavailable: {configured}")
         if existing and (not update or configured or
                          self.version(engine, existing) >= tuple(map(int, RENDERER_VERSIONS[engine].split(".")))):
             if engine == "archify":
@@ -510,7 +519,7 @@ def main(argv=None):
         try:
             path = installer.doctor(engine) if args.doctor else installer.ensure(engine, update=args.update)
             if not path:
-                raise RuntimeError(f"{engine} is not installed; run bash install.sh --engine {engine}")
+                raise missing_renderer_error(engine)
             retained = args.update and os.environ.get(f"{engine.upper()}_OFFICIAL_CLI")
             print(f"{engine}: {'retained explicit CLI override ' if retained else ''}{path}")
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:

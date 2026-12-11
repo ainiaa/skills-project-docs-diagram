@@ -976,6 +976,83 @@ class NativeDiagramTest(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("DRAWIO_HEADLESS_REGRESSION_CLI"),
                          "requires an explicitly configured headless draw.io exporter")
+    def test_flow_export_warns_for_zero_alpha_branch_labels(self):
+        exporter = os.environ["DRAWIO_HEADLESS_REGRESSION_CLI"]
+        fixture = SCRIPT.parent / "fixtures/drawio-quality-boundaries.drawio"
+        model = ET.parse(fixture).find('./diagram[@id="hidden"]/mxGraphModel')
+        branch = model.find('.//mxCell[@id="ab"]')
+        branch.set("style", branch.get("style").replace("html=1;", "") + "html=1;")
+        conditions = {
+            "keyword": ("transparent", "", True),
+            "rgba": ("rgba(0,0,0,0)", "", True),
+            "hex": ("#12345600", "", True),
+            "short-hex": ("#1230", "", True),
+            "rgb-percent": ("rgb(18 52 86 / 0%)", "", True),
+            "visible-alpha": ("rgba(0,0,0,0.6)", "", False),
+            "visible-child": ("#12345600", "color:#123456", False),
+            "invalid-rgba": ("rgba(bad,0,0,0)", "", False),
+        }
+        for name, (color, child, hidden) in conditions.items():
+            with self.subTest(name=name):
+                branch.set("value", f'<span style="color:{color}"><span style="{child}">Branch condition</span></span>')
+                source = self.root / f"{name}.drawio"
+                ET.ElementTree(model).write(source, encoding="utf-8")
+                self.output = self.root / name
+                result = self.render("drawio", source, "--engine-cli", exporter, "--flow-layout", "--export", "svg")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                report = json.loads(result.stdout)
+                self.assertEqual(report["exportCheck"], "pass")
+                warnings = report["drawioQuality"]["layoutWarnings"]
+                self.assertEqual(any("branch_label: ab " in warning for warning in warnings), hidden, report)
+                svg = (self.output / "diagram.drawio.svg").read_text(encoding="utf-8")
+                self.assertIn("Branch condition", svg)
+
+    @unittest.skipUnless(os.environ.get("DRAWIO_HEADLESS_REGRESSION_CLI"),
+                         "requires an explicitly configured headless draw.io exporter")
+    def test_flow_export_respects_branch_font_color_and_valid_css_declarations(self):
+        exporter = os.environ["DRAWIO_HEADLESS_REGRESSION_CLI"]
+        fixture = SCRIPT.parent / "fixtures/drawio-quality-boundaries.drawio"
+        model = ET.parse(fixture).find('./diagram[@id="hidden"]/mxGraphModel')
+        branch = model.find('.//mxCell[@id="ab"]')
+        style = branch.get("style").replace("html=1;", "")
+        label = "Branch condition"
+        invalid = "rgba(bad,0,0,0)"
+        cases = (
+            ("plain-transparent", "html=0;fontColor=#12345600;", label, True),
+            ("plain-visible", "html=0;fontColor=#123456;", label, False),
+            ("html-inherits-font-color", "html=1;fontColor=#12345600;", f"<span>{label}</span>", True),
+            ("html-overrides-font-color", "html=1;fontColor=#12345600;", f'<span style="color:#123456">{label}</span>', False),
+            ("invalid-child", "html=1;", f'<span style="color:#12345600"><span style="color:{invalid}">{label}</span></span>', True),
+            ("invalid-later-color", "html=1;", f'<span style="color:#12345600;color:{invalid}">{label}</span>', True),
+            ("invalid-child-of-visible", "html=1;", f'<span style="color:#123456"><span style="color:{invalid}">{label}</span></span>', False),
+            ("relative-rgb-override", "html=1;fontColor=#12345600;", f'<span style="color:rgb(from red r g b)">{label}</span>', None),
+            ("visible-css-comment", "html=1;fontColor=#12345600;", f'<span style="color:#123456/**/">{label}</span>', False),
+            ("transparent-css-comment", "html=1;", f'<span style="color:/* ; */#12345600">{label}</span>', True),
+            ("unknown-hsl-alpha", "html=1;", f'<span style="color:hsl(200 90% 50% / 0)">{label}</span>', None),
+            ("unknown-named-override", "html=1;fontColor=transparent;", f'<span style="color:not-a-color">{label}</span>', None),
+            ("unknown-later-named", "html=1;", f'<span style="color:#12345600;color:not-a-color">{label}</span>', None),
+            ("valid-named-override", "html=1;fontColor=transparent;", f'<span style="color:fuchsia">{label}</span>', False),
+            ("default-native-font-color", "html=0;fontColor=none;", label, False),
+        )
+        for name, edge_style, value, hidden in cases:
+            with self.subTest(name=name):
+                branch.set("style", style + edge_style)
+                branch.set("value", value)
+                source = self.root / f"{name}.drawio"
+                ET.ElementTree(model).write(source, encoding="utf-8")
+                self.output = self.root / name
+                result = self.render("drawio", source, "--engine-cli", exporter, "--flow-layout", "--export", "svg")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                report = json.loads(result.stdout)
+                self.assertEqual(report["exportCheck"], "pass")
+                warnings = report["drawioQuality"]["layoutWarnings"]
+                self.assertEqual(any("branch_label: ab " in w for w in warnings), hidden is True, report)
+                self.assertEqual(any(entry.endswith("ab: branch label visibility needs exported image review")
+                                     for entry in report["drawioQuality"]["unchecked"]), hidden is None, report)
+                self.assertIn(label, (self.output / "diagram.drawio.svg").read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(os.environ.get("DRAWIO_HEADLESS_REGRESSION_CLI"),
+                         "requires an explicitly configured headless draw.io exporter")
     def test_flow_export_ignores_transparent_connector_strokes(self):
         exporter = os.environ["DRAWIO_HEADLESS_REGRESSION_CLI"]
         cases = (("blank", 0, False, "", "no visible diagram vertices or edges"),

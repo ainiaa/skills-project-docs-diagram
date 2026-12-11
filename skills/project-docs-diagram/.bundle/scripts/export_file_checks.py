@@ -19,18 +19,23 @@ PDF_REFERENCE = rb"(\d+)\s+(\d+)\s+R"
 SVG_NAMESPACE = "{http://www.w3.org/2000/svg}"
 SVG_ZERO = re.compile(r"[+-]?(?:0+(?:\.0*)?|\.0+)(?:[%a-zA-Z]+)?(?:\s*!important)?")
 CSS_IMPORTANT = re.compile(r"\s*!\s*important\s*$", re.IGNORECASE)
+CSS_COMMENT_OR_STRING = re.compile(r'''("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|/\*.*?(?:\*/|$)''', re.DOTALL)
 
 
-def inline_css(style):
-    """Resolve repeated inline declarations by priority and then source order."""
+def strip_css_comments(style):
+    return CSS_COMMENT_OR_STRING.sub(lambda token: token[1] or " ", style)
+
+
+def inline_css(style, *, accepts=None):
+    """Resolve accepted inline declarations by priority and then source order."""
     result, important = {}, set()
-    for declaration in style.split(";"):
+    for declaration in strip_css_comments(style).split(";"):
         name, _, value = declaration.partition(":")
         name, value = name.strip().lower(), value.strip()
         priority = CSS_IMPORTANT.search(value)
         if priority:
             value = value[:priority.start()].strip()
-        if name and value and (priority or name not in important):
+        if name and value and (priority or name not in important) and (accepts is None or accepts(name, value)):
             result[name] = value
             if priority:
                 important.add(name)

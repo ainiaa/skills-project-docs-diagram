@@ -14,9 +14,9 @@ from html.parser import HTMLParser
 from urllib.parse import quote, unquote
 
 if __package__:
-    from .export_file_checks import inline_css
+    from .export_file_checks import inline_css, strip_css_comments
 else:
-    from export_file_checks import inline_css
+    from export_file_checks import inline_css, strip_css_comments
 
 
 DIAMOND_VERTICES = {(0, .5), (1, .5), (.5, 0), (.5, 1)}
@@ -30,6 +30,27 @@ EDGE_ENDS = (("source", "exit", "start", "sourcePoint", 0), ("target", "entry", 
 DEFAULT_LINE_ARC_SIZE = 20
 HTML_VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
                   "param", "source", "track", "wbr"}
+CSS_RGB_CHANNEL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:e[+-]?[0-9]+)?%?")
+CSS_NAMED_COLORS = frozenset("""
+aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet
+brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan
+darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta
+darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue
+darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey
+dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray
+green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush
+lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen
+lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey
+lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue
+mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise
+mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive
+olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred
+papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue
+saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray
+slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white
+whitesmoke yellow yellowgreen
+""".split())
+COLOR_UNCHECKED = object()
 
 
 class DrawioWarning(StrEnum):
@@ -69,24 +90,61 @@ def _zero_opacity(value):
     return re.fullmatch(r"[+-]?(?:0+(?:\.0*)?|\.0+)%?", value.strip()) is not None
 
 
+def _color_transparency(color):
+    """Return None for invalid colors in the RGB and hex syntax we inspect."""
+    color = strip_css_comments(color).strip().lower()
+    if color == "transparent":
+        return True
+    if color.startswith("#"):
+        digits = color[1:]
+        if len(digits) not in {3, 4, 6, 8} or not re.fullmatch(r"[0-9a-f]+", digits):
+            return None
+        return (len(digits) == 4 and digits.endswith("0")) or (len(digits) == 8 and digits.endswith("00"))
+    function = re.fullmatch(r"rgba?\(([^()]*)\)", color)
+    if not function:
+        return False if not color or color == "initial" or color in CSS_NAMED_COLORS else COLOR_UNCHECKED
+    if re.match(r"\s*from\s", function[1]):
+        return COLOR_UNCHECKED
+    components = function[1]
+    legacy = "," in components
+    if legacy:
+        channels = [value.strip() for value in components.split(",")]
+        alpha = channels.pop() if len(channels) == 4 else "1"
+        if len({channel.endswith("%") for channel in channels}) != 1:
+            return None
+    else:
+        rgb, separator, alpha = components.partition("/")
+        channels = rgb.split()
+        alpha = alpha.strip() if separator else "1"
+    if len(channels) != 3 or any(not CSS_RGB_CHANNEL.fullmatch(value) and (legacy or value != "none")
+                                 for value in (*channels, alpha)):
+        return None
+    return alpha == "none" or float(alpha.removesuffix("%")) <= 0
+
+
+def _accept_text_declaration(name, value):
+    return name != "color" or _color_transparency(value) is not None
+
+
 def _label_visible(style):
     return style.get("noLabel") != "1" and not _zero_opacity(style.get("textOpacity", "100"))
 
 
 class _Text(HTMLParser):
-    def __init__(self, size, html=False):
+    def __init__(self, size, html=False, *, transparent_color=False):
         super().__init__()
-        self.stack = [(None, size, False, False, False)]
+        self.stack = [(None, size, False, False, transparent_color)]
         self.lines = [[]]
         self.unsupported = False
         self.visibility_unknown = False
         self.has_painted_text = False
+        self.has_uncertain_text_color = False
         self.html = html
         self.margin = 0
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        css = inline_css(attrs.get("style") or "")
+        css = inline_css(attrs.get("style") or "", accepts=_accept_text_declaration)
         _, current_size, ancestor_suppressed, ancestor_visibility_hidden, ancestor_transparent_color = self.stack[-1]
         display, visibility, opacity, color = (css.get(key, "").lower()
                                                for key in ("display", "visibility", "opacity", "color"))
@@ -94,7 +152,7 @@ class _Text(HTMLParser):
         suppressed = ancestor_suppressed or display == "none" or _zero_opacity(opacity) or ("hidden" in attrs and not display)
         visibility_hidden = visibility == "hidden" if visibility in {"hidden", "visible"} else ancestor_visibility_hidden
         transparent_color = (ancestor_transparent_color if color in {"", "inherit", "unset", "currentcolor"}
-                             else color == "transparent")
+                             else _color_transparency(color))
         known_tag = tag in {"div", "p", "br", "span", "b", "strong", "i", "em", "u"}
         text_styles = {"font-size", "font-weight", "font-style", "font-family", "color", "background-color",
                        "text-decoration", "margin-top"}
@@ -102,8 +160,7 @@ class _Text(HTMLParser):
             self.unsupported = True
         if not suppressed and (
                 not known_tag or attrs.get("class") or css.keys() - text_styles - {"visibility"}
-                or visibility not in {"", "hidden", "visible"} or color.startswith("var(")
-                or color in {"revert", "revert-layer"}):
+                or visibility not in {"", "hidden", "visible"}):
             self.visibility_unknown = True
         for key in ("font-size", "margin-top"):
             if key in css and not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?px", css[key]):
@@ -137,8 +194,11 @@ class _Text(HTMLParser):
         if suppressed or visibility_hidden:
             return
         if self.html:
-            if not transparent_color and _has_nonblank_label_text(data):
-                self.has_painted_text = True
+            if _has_nonblank_label_text(data):
+                if transparent_color is COLOR_UNCHECKED:
+                    self.has_uncertain_text_color = True
+                elif not transparent_color:
+                    self.has_painted_text = True
             data = re.sub(r"[\t\r\n\f ]+", " ", data)
             if not any(char for char, _ in self.lines[-1]):
                 data = data.lstrip(" ")
@@ -162,12 +222,16 @@ def _label_text_status(cell, style):
         return False
     if cell.get("placeholders") == "1" or style.get("placeholders") == "1":
         return None
+    font_color = style.get("fontColor", "")
+    transparent_color = False if font_color.strip().lower() == "none" else _color_transparency(font_color)
     if style.get("html") != "1":
-        return True
-    parser = _Text(12, html=True)
+        if transparent_color is COLOR_UNCHECKED:
+            return None
+        return not transparent_color
+    parser = _Text(12, html=True, transparent_color=transparent_color)
     parser.feed(value)
     parser.close()
-    if parser.visibility_unknown:
+    if parser.visibility_unknown or (parser.has_uncertain_text_color and not parser.has_painted_text):
         return None
     return parser.has_painted_text
 

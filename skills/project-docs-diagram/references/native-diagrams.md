@@ -7,9 +7,6 @@ Mermaid 流程图可用 `config.flowchart.curve` 统一配置走线，例如 `ba
 ## Archify 3.2.0 native types
 
 The new upstream `explainer` page mode has a separate Markdown authoring contract; it is not a diagram JSON type accepted by this native diagram channel.
-For a one-page project explanation, route to
-[Project Docs Overview](https://github.com/ainiaa/skills-project-docs/blob/main/skills/project-docs-overview/references/explainer.md),
-which uses official `finalize explainer` on `.archify.md` drafts.
 
 All ten typed modes are accepted: `architecture`, `workflow`, `sequence`, `dataflow`, `lifecycle`, `erd`, `tree`, `class`, `timeline`, and `waterfall`. Set `schema_version: 1`, the exact `diagram_type`, `meta.title`, and a portable relative `meta.output` ending in `.html`. Use the corresponding installed official schema and examples; schema and relationship validation remain the official CLI's responsibility. This path does not add an IR v2 converter or imply exchange-format conformance.
 
@@ -193,9 +190,9 @@ Choose a new output directory when the platform or filesystem lacks atomic direc
 
 外框、线身、两端箭头和文字分别判断可见性。透明节点可作为连线端点，透明线身可用于定位仍然可见的标签，填充箭头也可独立可见。穿框、路径交叉和分流检查按可见线身计算。流程页的渲染结果按页记录为 `present`、`empty` 或 `unchecked`。确认空白时退回；复杂样式和不确定的可见内容按成图复核。普通空白编辑模板可用默认模式出图。
 
-`edge_arrow_connection` 对两端使用相同规则，提示从节点发出但未绑定所指节点的箭头、偏离已知普通矩形边界的固定端口，以及确定直段从直角矩形框内反向贴边。`edge_terminal_crossing` 提示端口在边界上但确定直段穿过自身连接节点的内部，沿边界经过是允许的。`branch_label` 提示多目标分流边的标签为空或明确不可见。纯空白、零宽格式字符和 `color:transparent` 的文字按空标签处理。透明文字的子级可显式设置可见颜色。父级 `display:none`、`opacity:0` 等会压住子级文字。以上均为复核提示。
+`edge_arrow_connection` 对两端使用相同规则，提示从节点发出但未绑定所指节点的箭头、偏离已知普通矩形边界的固定端口，以及确定直段从直角矩形框内反向贴边。`edge_terminal_crossing` 提示端口在边界上但确定直段穿过自身连接节点的内部，沿边界经过是允许的。`branch_label` 提示多目标分流边的标签为空或明确不可见。纯空白、零宽格式字符和明确透明的文字按空标签处理。标签使用边或标签单元的 `fontColor` 作为初始颜色，再解析 HTML 内联颜色。透明颜色包括 `transparent`、alpha 为 0 的 RGB 颜色及四位或八位十六进制颜色。可明确判定无效的 RGB 和十六进制颜色声明按 CSS 回退到前一条有效声明或继承色。子级可显式设置可见颜色，父级 `display:none`、`opacity:0` 等仍会压住子级文字。以上均为复核提示。
 
-分流和汇合检查依据唯一可确定的方向箭头。起点端有唯一的方向箭头时，从 XML 的 `target` 读向 `source`。两端均有方向箭头或方向无法确定时按成图复核。路径和端点位置仍按源文件的坐标顺序检查。
+标签颜色中的 CSS 注释按样式语法处理。HSL、相对 RGB 和未知颜色名等无法从源码确定可见性的颜色记入 `unchecked`，按实际成图复核文字。分流和汇合检查依据唯一可确定的方向箭头。起点端有唯一的方向箭头时，从 XML 的 `target` 读向 `source`。两端均有方向箭头或方向无法确定时按成图复核。路径和端点位置仍按源文件的坐标顺序检查。
 
 对明确设计成直线的边，可在 `mxCell` 设置 `data-flow-route="straight-vertical"` 或 `data-flow-route="straight-horizontal"`，检查折点和对齐。线长、折点精简、判断框共用出口、线内标签间距及曲线末端接箭头统一按[出图检查清单](diagram-checklist.md)在目标尺寸复核。
 

@@ -9,13 +9,11 @@ Create architecture, workflow, sequence, state, and data diagrams from repositor
 
 [中文文档 / Chinese documentation](https://github.com/ainiaa/skills-project-docs-diagram/blob/main/README.md)
 
-若当前 Skill 目录下存在 `.bundle` 且其 `../../` 不是绘图源码的 Git 检出，先读取 `.bundle/skills/project-docs-diagram/GUIDE.md` 并以该目录为 Skill 真实目录；其中的共享脚本和资料 均来自同一快照。通过 `npx skills update <已安装的本集合 Skill 名称>` 更新此类安装，按实际作用域加 `-g` 或 `-p`；不运行快照内依赖 Git 检出的更新命令。
+若当前 Skill 目录下存在 `.bundle` 且其 `../../` 不是绘图源码的 Git 检出，先读取 `.bundle/skills/project-docs-diagram/GUIDE.md` 并以该目录为 Skill 真实目录；共享脚本和资料来自同一版本。安装或更新时按中文文档运行 Diagram 官方安装器，核对当前宿主的安装位置。
 
 按[读者与用途约定](.bundle/references/audience.md)选择讲解深度、图例与总览/细节视图；保留用户指定记法、必需标签、关系及证据，不因读者层次删改业务含义。
 
 Keep generated files outside the analyzed repository unless the user asks to commit them. The draw.io landscape theme and GitHub template decision are documented in [the template research](.bundle/docs/ARCHITECTURE_TEMPLATE_RESEARCH.md).
-
-Archify `explainer` 是独立的一页文档模式。用户要求项目说明页面时按[Overview 指南](https://github.com/ainiaa/skills-project-docs/blob/main/skills/project-docs-overview/SKILL.md)处理，优先读取当前快照附带的指南，或使用宿主已安装的 `project-docs-overview`。原生图脚本处理 typed JSON 图源。
 
 ## 选图与引擎
 

@@ -1,6 +1,7 @@
 """Check the public install layout and its absence of Project Docs business code."""
 
 import re
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -13,6 +14,32 @@ SKILL = ROOT / "skills/project-docs-diagram"
 
 
 class StandaloneBundleTest(unittest.TestCase):
+    def test_manifest_accepts_shared_references_and_rejects_unsupported_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "scripts").mkdir()
+            for name in ("build_skill.py", "publication_files.py", "diagram_runtime_manifest.py"):
+                source = ROOT / "scripts" / name
+                shutil.copy2(source, root / "scripts" / name)
+            (root / "skills/project-docs-diagram").mkdir(parents=True)
+            (root / "references").mkdir()
+            good = "references/diagram-routing.md"
+            (root / good).write_text("# Routing\n")
+            (root / "README.md").write_text("# Repository-only file\n")
+            (root / "references/link.md").symlink_to(root / good)
+            manifest = root / "diagram-runtime.txt"
+            command = [sys.executable, str(root / "scripts/build_skill.py")]
+            manifest.write_text(good + "\n")
+            result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((root / "skills/project-docs-diagram/.bundle" / good).is_file())
+            for invalid in ("README.md", "references//diagram-routing.md", "references/link.md", good + "\n" + good):
+                with self.subTest(path=invalid):
+                    manifest.write_text(invalid + "\n")
+                    result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+                    self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertTrue((root / "skills/project-docs-diagram/.bundle" / good).is_file())
+
     def test_public_bundle_runs_without_a_suite_checkout(self):
         self.assertTrue((SKILL / "SKILL.md").is_file())
         with tempfile.TemporaryDirectory() as directory:

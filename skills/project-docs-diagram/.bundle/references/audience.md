@@ -23,7 +23,7 @@
 ## 保持同一事实和业务边界
 
 - 数字、单位、状态、规则例外、参数、权限、未决项及批准/上线状态不能随读者改变。精简时保留影响结论的条件，并关联所需证据。
-- 多读者共用已核实的结论。接收者需要各自评审、设计或验收时，交付各角色可独立使用的 [PRD](https://github.com/ainiaa/skills-project-docs/blob/main/skills/project-docs-product/references/reading-and-change.md#独立角色-prd按需)。同一需求编码、产品版本和 FR/AC 串起所有角色稿及追踪基线。每份正文写全影响该读者判断的规则、条件与例外。
+- 多读者共用已核实的结论。如需不同视图，沿用同一流程范围和关键节点标识。每张图写全影响该读者判断的条件与例外。
 - 面向专家可以提出评审问题和有依据的建议，但材料未给出的规则、根因、技术实现或运行效果仍标为未确认；不能因“专家视角”补造。
 - 读者熟练程度不改变权限、审批、测试门禁或原型的既定业务行为。跨角色交付只携带获授权资料，缺少访问权时注明证据缺口。
 
@@ -41,6 +41,6 @@
 
 确认读者能完成本次目的：新手能复述或操作，专家能核对关键条件、反例与证据，决策者能看到选择与后果。比较各读者视图时检查事实、状态及未决是否一致；涉及生成原文和正式规格时核对未被改写或另立版本。
 
-示例使用[同一份合成报名材料](https://github.com/ainiaa/skills-project-docs/blob/main/skills/project-docs-overview/assets/beginner-explainers/registration-rule.input.md)：[首次报名者说明](https://github.com/ainiaa/skills-project-docs/blob/main/skills/project-docs-overview/assets/beginner-explainers/registration-rule.archify.md)先解释确认与候补，[业务专家评审页](https://github.com/ainiaa/skills-project-docs/blob/main/skills/project-docs-overview/assets/beginner-explainers/registration-rule-expert.archify.md)先列口径和待决边界；两者的四组判断结果保持一致。这些是适配示例，不是新的正式 PRD。
+用同一报名流程绘图时，给首次报名者突出确认与候补，给运营人员补充名额、时限和异常去向。两张图采用同一组分支条件。
 
 资源检查、固定案例和内容复核分别记录；没有独立会话测试或真实读者试读时，不声称所有读者都能稳定理解。

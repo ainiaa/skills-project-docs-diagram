@@ -8,11 +8,11 @@ Project Docs Diagram is a standalone Skill for Codex and Claude Code. It produce
 
 ## Start with an example
 
-This warehouse receiving flow uses curved connections and keeps the branch labels editable in draw.io. The preview uses the original Chinese labels.
+This example shows how to reconcile an apple delivery against the warehouse ledger. The connectors are curved, and the decision and branch labels are editable in draw.io.
 
-[![Warehouse receiving flow rendered from draw.io](skills/project-docs-diagram/references/examples/apple-inbound-curved.png)](skills/project-docs-diagram/references/native-diagrams.md#苹果入库全曲线示例)
+[![Apple receiving reconciliation flow with English labels](docs/examples/apple-inbound-curved-en.png)](docs/examples/apple-inbound-curved-en.png)
 
-[Editable draw.io file](skills/project-docs-diagram/references/examples/apple-inbound-curved.drawio) · [Render receipt](skills/project-docs-diagram/references/examples/apple-inbound-curved.render.json)
+[Editable draw.io file](docs/examples/apple-inbound-curved-en.drawio) · [Render receipt](docs/examples/apple-inbound-curved-en.render.json)
 
 ## Quick start
 
@@ -72,7 +72,7 @@ The Project Docs suite and the official installer share the same user-level Diag
 
 ## Development
 
-Run the following from the repository root. Update `diagram-runtime.txt` when adding files to the distribution. The bundle check also verifies that the example receipt matches the committed source and PNG.
+Run the following from the repository root. Update `diagram-runtime.txt` when adding files to the distribution. The bundle check also verifies that the bundled example's receipt matches its committed source and PNG.
 
 ```bash
 python3 scripts/build_skill.py
